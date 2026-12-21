@@ -377,7 +377,7 @@ function drawFace() {
     g.lineJoin = 'round'; g.lineWidth = Math.max(6, fit.size * 0.2); g.strokeStyle = WC.stroke; g.fillStyle = WC.label;
     for (var k = 0; k < n; k++) { g.strokeText(fit.lines[k], 0, top + k * lh); g.fillText(fit.lines[k], 0, top + k * lh); }
     g.font = Math.round(R * 0.2) + 'px ' + EMOJI_FONT; g.fillStyle = '#000';
-    g.fillText(t.icon || '💬', 0, -R * 0.44);
+    if (!T.drawIcon || !T.drawIcon(g, t, R)) g.fillText(t.icon || '💬', 0, -R * 0.44);
     g.restore();
   }
   if (faceTex) faceTex.needsUpdate = true;
@@ -766,6 +766,7 @@ function renderCard(fresh) {
   $('#nextQ').addEventListener('click', function () { if (S.step < n - 1) { S.step++; renderCard(); } else spin(); });
   var ag = $('#again'); if (ag) ag.addEventListener('click', function () { S.pair = -1; renderCard(true); });
   card.querySelectorAll('.dot').forEach(function (d) { d.addEventListener('click', function () { S.step = +d.dataset.i; renderCard(); }); });
+  if (T.card) T.card(card, t, S, fresh, IMG);
   renderNotes();
 }
 function renderNotes() {
@@ -804,6 +805,7 @@ function start() {
     else { fl.querySelector('.f-wrap').appendChild(faceCv); faceCv.addEventListener('click', function () { spin(); }); }
   }
   if (PLATE && G) return plateSetup();
+  if (T.ready) T.ready(IMG, drawFace, spin);
   layout(); buildMenu(); renderNotes();
   window.addEventListener('resize', layout);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fontD = getComputedStyle(document.documentElement).getPropertyValue('--font-d').trim() || fontD; drawFace(); });
