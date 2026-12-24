@@ -237,9 +237,15 @@ window.WHEEL_THEME = {
   build: function (c) {
     var H = c.H, THREE = c.THREE, scene = c.scene, g0 = c.ground, i;
     var geo = new THREE.PlaneGeometry(120, 90, 44, 32); geo.rotateX(-Math.PI / 2);
+    // Shape the hills in world coordinates. Keep the paddock and its fence level.
+    geo.translate(0, 0, -18);
     var p = geo.attributes.position;
-    for (i = 0; i < p.count; i++) { var x = p.getX(i), z = p.getZ(i), k = Math.min(1, Math.max(0, (Math.abs(z + 2) - 9) / 6)); p.setY(i, (Math.sin(x * 0.3) * 0.6 + Math.cos(z * 0.28 + x * 0.1) * 0.5) * k); }
-    var grass = H.add(scene, geo, H.mat('#86cf5a', { flat: true, rough: 1 }), [0, g0, -18]); grass.castShadow = false;
+    for (i = 0; i < p.count; i++) {
+      var x = p.getX(i), z = p.getZ(i), k = THREE.MathUtils.smoothstep(-z, 16, 24);
+      p.setY(i, (Math.sin(x * 0.3) * 0.6 + Math.cos(z * 0.28 + x * 0.1) * 0.5) * k);
+    }
+    geo.computeVertexNormals();
+    var grass = H.add(scene, geo, H.mat('#86cf5a', { flat: true, rough: 1 }), [0, g0, 0]); grass.castShadow = false;
     // rosette: pleats round the wheel (they turn with it) and two ribbons (they do not)
     for (i = 0; i < 28; i++) {
       var a = i / 28 * H.TAU, pl = H.add(c.wheel, H.cone(0.3, 0.62, 4), H.mat(i % 2 ? '#a3e635' : '#ffffff', { flat: true, rough: 0.6 }), [Math.cos(a) * (c.R + 0.3), Math.sin(a) * (c.R + 0.3), -0.02], [0, 0, a - Math.PI / 2], [1, 1, 0.35]);
@@ -320,9 +326,16 @@ window.WHEEL_THEME = {
         ang += dt * (0.55 + Math.min(1.3, S.speed * 0.09));
         var rx = 6.4, rz = 4.2, trot = t * 9;
         if (jump > 0) jump = Math.max(0, jump - dt * 1.25);
-        po.position.set(Math.cos(ang) * rx, g0 - 0.02 + Math.abs(Math.sin(trot)) * 0.1 + Math.sin((1 - jump) * Math.PI) * (jump > 0 ? 1.5 : 0), -1.0 + Math.sin(ang) * rz);
-        po.rotation.set(0, -ang - Math.PI / 2, jump > 0 ? Math.cos((1 - jump) * Math.PI) * 0.35 : 0);
-        legs.forEach(function (g, k) { g.rotation.z = jump > 0 ? (k < 2 ? 0.9 : -0.9) : Math.sin(trot + (k === 0 || k === 3 ? 0 : Math.PI)) * 0.6; });
+        var stride = Math.sin(trot) * 0.6, air = Math.sin(jump * Math.PI);
+        // The hoof base is 1 unit below the leg pivot, with a radius of 0.13.
+        var reach = Math.cos(stride) + 0.13 * Math.abs(Math.sin(stride));
+        var stance = (reach - legs[0].position.y) * po.scale.y;
+        po.position.set(Math.cos(ang) * rx, g0 + stance + air * 1.5, -1.0 + Math.sin(ang) * rz);
+        po.rotation.set(0, -ang - Math.PI / 2, -Math.sin(jump * H.TAU) * 0.35);
+        legs.forEach(function (g, k) {
+          var step = k === 0 || k === 3 ? stride : -stride;
+          g.rotation.z = THREE.MathUtils.lerp(step, k < 2 ? 0.9 : -0.9, air);
+        });
         tl.rotation.z = Math.sin(t * 3) * 0.3; tl.rotation.x = Math.sin(t * 2.2) * 0.25; hd.rotation.z = Math.sin(trot) * 0.06;
         rib.forEach(function (g, k) { g.rotation.z = (k ? -0.2 : 0.2) + Math.sin(t * 1.6 + k) * 0.05 + Math.min(0.25, S.speed * 0.02) * (k ? 1 : -1); });
         ct.rotation.z = Math.sin(t * 1.8) * 0.5;
